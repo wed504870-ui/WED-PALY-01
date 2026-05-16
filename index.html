@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WEDPLAY+ | Oficial</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#E50914">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://vjs.zencdn.net/8.6.1/video-js.css" rel="stylesheet" />
+    <script src="https://vjs.zencdn.net/8.6.1/video.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root { --red: #E50914; --bg: #000000; }
+        body { background-color: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        
+        .logo-text { color: var(--red); font-weight: 900; font-style: italic; letter-spacing: -0.05em; text-transform: uppercase; }
+
+        /* Sidebar Gêneros - NOMES VISÍVEIS */
+        .sidebar { width: 260px; background-color: #000; border-right: 1px solid #1a1a1a; transition: width 0.3s ease; }
+        .genre-btn { display: flex; align-items: center; width: 100%; padding: 12px 20px; color: #888; font-size: 14px; border-left: 4px solid transparent; transition: 0.2s; text-align: left; }
+        .genre-btn:hover, .genre-active { background: linear-gradient(90deg, rgba(229, 9, 20, 0.2), transparent); color: #fff; border-left: 4px solid var(--red); }
+        .genre-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* Grid Cards Grandes */
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; padding: 20px; }
+        .movie-card { position: relative; border-radius: 10px; overflow: hidden; cursor: pointer; transition: 0.3s; background: #111; border: 1px solid #222; }
+        .movie-card:hover { transform: scale(1.05); border: 2px solid var(--red); z-index: 10; box-shadow: 0 0 15px rgba(229, 9, 20, 0.4); }
+        .movie-card img { width: 100%; height: 300px; object-fit: cover; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .video-js { width: 100% !important; height: 60vh !important; border-radius: 8px; }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 180px; }
+            .movie-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .movie-card img { height: 220px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE LOGIN -->
+    <div id="login-page" class="fixed inset-0 z-[100] flex items-center justify-center bg-black">
+        <div class="absolute inset-0 opacity-40 bg-cover bg-center" style="background-image: url('https://assets.nflxext.com/ffe/siteui/vlv3/f841d4c7-10e1-40af-bca1-07e3f8eb14af/615959b1-5b59-4071-b3b4-4603ff36f555/BR-pt-20220502-popsignuptwoweeks-perspective_alpha_website_medium.jpg');"></div>
+        <div class="relative z-10 w-full max-w-md p-10 bg-black/95 rounded-2xl border border-red-600/30 text-center shadow-2xl">
+            <h1 class="logo-text text-5xl mb-10">WEDPLAY+</h1>
+            <div class="space-y-4 text-left">
+                <input id="dns" type="text" placeholder="URL do Servidor (Ex: http://dns.com:80)" class="w-full p-4 bg-[#222] rounded-lg text-white outline-none focus:ring-2 focus:ring-red-600 text-sm">
+                <input id="user" type="text" placeholder="Usuário" class="w-full p-4 bg-[#222] rounded-lg text-white outline-none focus:ring-2 focus:ring-red-600 text-sm">
+                <input id="pass" type="password" placeholder="Senha" class="w-full p-4 bg-[#222] rounded-lg text-white outline-none focus:ring-2 focus:ring-red-600 text-sm">
+                <button onclick="login()" id="btn-login" class="w-full bg-[#E50914] text-white font-bold py-4 rounded-lg hover:bg-[#b20710] transition-all uppercase tracking-widest mt-2">Acessar Agora</button>
+            </div>
+            <p class="text-[10px] text-gray-500 mt-6 uppercase tracking-widest italic">Streaming de Alta Performance</p>
+        </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="app" class="hidden h-screen flex flex-col">
+        <header class="h-20 bg-black flex items-center justify-between px-6 border-b border-white/5 shadow-xl">
+            <div class="flex items-center gap-8">
+                <h1 class="logo-text text-2xl md:text-3xl">WEDPLAY+</h1>
+                <nav class="hidden md:flex gap-6 text-sm font-bold text-gray-400 uppercase">
+                    <button id="tab-vod" onclick="changeType('vod')" class="text-white border-b-2 border-red-600 pb-1">Filmes</button>
+                    <button id="tab-series" onclick="changeType('series')" class="hover:text-white">Séries</button>
+                    <button id="tab-live" onclick="changeType('live')" class="hover:text-white">Canais</button>
+                </nav>
+            </div>
+            <div class="flex items-center gap-4">
+                <input type="text" id="search" oninput="searchItems()" placeholder="Buscar..." class="bg-[#111] text-white text-xs p-2 px-4 rounded-full outline-none w-32 md:w-64 border border-white/10 focus:border-red-600">
+                <button onclick="location.reload()" class="text-red-600 hover:scale-110 transition"><i class="fas fa-power-off text-xl"></i></button>
+            </div>
+        </header>
+
+        <div class="flex flex-1 overflow-hidden">
+            <aside class="sidebar overflow-y-auto no-scrollbar">
+                <div id="genre-list"></div>
+            </aside>
+            <main class="flex-1 overflow-y-auto no-scrollbar bg-[#080808]">
+                <div id="movie-grid" class="movie-grid"></div>
+            </main>
+        </div>
+    </div>
+
+    <!-- PLAYER MODAL -->
+    <div id="p-modal" class="hidden fixed inset-0 z-[200] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4">
+        <button onclick="closeP()" class="absolute top-6 right-8 z-[210] text-white text-5xl font-thin hover:text-red-600 transition">&times;</button>
+        
+        <div class="w-full max-w-4xl">
+            <video id="v-player" class="video-js vjs-big-play-centered" controls preload="auto"></video>
+            
+            <div class="mt-6 flex flex-wrap justify-center gap-4">
+                <a id="vlc-btn" href="#" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-3 rounded-full font-bold flex items-center gap-2 transition shadow-lg">
+                    <i class="fas fa-play"></i> ABRIR NO VLC
+                </a>
+                <a id="mx-btn" href="#" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-full font-bold flex items-center gap-2 transition shadow-lg">
+                    <i class="fas fa-play"></i> ABRIR NO MX PLAYER
+                </a>
+            </div>
+            <p class="text-gray-400 text-[10px] text-center mt-4 uppercase tracking-tighter">Dica: Use players externos se o vídeo não carregar no navegador.</p>
+        </div>
+    </div>
+
+    <script>
+        const PROXY = "https://api.allorigins.win/get?url=";
+        let auth = { dns: "", u: "", p: "" };
+        let currentType = 'vod';
+        let allStreams = [];
+        let player = videojs('v-player');
+
+        async function login() {
+            let d = document.getElementById('dns').value.trim();
+            const u = document.getElementById('user').value.trim();
+            const p = document.getElementById('pass').value.trim();
+            const btn = document.getElementById('btn-login');
+
+            if(!d || !u || !p) return alert("Preencha todos os campos!");
+            if(d.endsWith('/')) d = d.slice(0, -1);
+            if(!d.startsWith('http')) d = 'http://' + d;
+
+            btn.innerText = "AUTENTICANDO...";
+
+            const apiUrl = `${d}/player_api.php?username=${u}&password=${p}`;
+            
+            try {
+                const response = await fetch(PROXY + encodeURIComponent(apiUrl));
+                const result = await response.json();
+                const data = JSON.parse(result.contents);
+
+                if(data.user_info && data.user_info.auth === 1) {
+                    auth = { dns: d, u, p };
+                    document.getElementById('login-page').style.display = 'none';
+                    document.getElementById('app').classList.remove('hidden');
+                    loadCategories();
+                } else { alert("Dados incorretos!"); }
+            } catch (e) { alert("Erro de conexão com o DNS."); }
+            btn.innerText = "Acessar Agora";
+        }
+
+        async function loadCategories() {
+            const action = currentType === 'vod' ? 'get_vod_categories' : (currentType === 'live' ? 'get_live_categories' : 'get_series_categories');
+            const apiUrl = `${auth.dns}/player_api.php?username=${auth.u}&password=${auth.p}&action=${action}`;
+            
+            try {
+                const response = await fetch(PROXY + encodeURIComponent(apiUrl));
+                const result = await response.json();
+                const data = JSON.parse(result.contents);
+                
+                const list = document.getElementById('genre-list');
+                list.innerHTML = "";
+                data.forEach(cat => {
+                    const isAdult = /adulto|xxx|18\+|sexy/i.test(cat.category_name);
+                    const btn = document.createElement('button');
+                    btn.className = "genre-btn";
+                    btn.innerHTML = `<i class="fas ${isAdult ? 'fa-lock text-red-900' : 'fa-chevron-right'} mr-3"></i> <span>${cat.category_name}</span>`;
+                    btn.onclick = () => {
+                        if(isAdult && prompt("Senha Adulta:") !== "0000") return alert("PIN Incorreto!");
+                        document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('genre-active'));
+                        btn.classList.add('genre-active');
+                        loadStreams(cat.category_id);
+                    };
+                    list.appendChild(btn);
+                });
+                if(data[0]) loadStreams(data[0].category_id);
+            } catch (e) { }
+        }
+
+        async function loadStreams(cid) {
+            const grid = document.getElementById('movie-grid');
+            grid.innerHTML = "<div class='text-gray-600 p-10 animate-pulse'>Sincronizando catálogo...</div>";
+            const action = currentType === 'vod' ? 'get_vod_streams' : (currentType === 'live' ? 'get_live_streams' : 'get_series');
+            const apiUrl = `${auth.dns}/player_api.php?username=${auth.u}&password=${auth.p}&action=${action}&category_id=${cid}`;
+            
+            try {
+                const response = await fetch(PROXY + encodeURIComponent(apiUrl));
+                const result = await response.json();
+                allStreams = JSON.parse(result.contents);
+                renderGrid(allStreams);
+            } catch (e) { }
+        }
+
+        function renderGrid(data) {
+            const grid = document.getElementById('movie-grid');
+            grid.innerHTML = "";
+            data.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "movie-card";
+                const thumb = item.stream_icon || item.cover || 'https://via.placeholder.com/300x450?text=WEDPLAY';
+                card.innerHTML = `
+                    <img src="${thumb}">
+                    <div class="absolute bottom-0 w-full p-4 bg-gradient-to-t from-black">
+                        <p class="text-sm font-bold truncate">${item.name}</p>
+                    </div>`;
+                card.onclick = () => play(item);
+                grid.appendChild(card);
+            });
+        }
+
+        function searchItems() {
+            const term = document.getElementById('search').value.toLowerCase();
+            const filtered = allStreams.filter(i => i.name.toLowerCase().includes(term));
+            renderGrid(filtered);
+        }
+
+        function changeType(type) {
+            currentType = type;
+            document.querySelectorAll('nav button').forEach(b => b.className = "hover:text-white transition");
+            document.getElementById(`tab-${type}`).className = "text-white border-b-2 border-red-600 pb-1";
+            loadCategories();
+        }
+
+        function play(item) {
+            let streamUrl = "";
+            let type = "video/mp4";
+
+            if(currentType === 'vod') {
+                streamUrl = `${auth.dns}/movie/${auth.u}/${auth.p}/${item.stream_id}.${item.container_extension || 'mp4'}`;
+            } else if(currentType === 'live') {
+                streamUrl = `${auth.dns}/${auth.u}/${auth.p}/${item.stream_id}.m3u8`;
+                type = "application/x-mpegURL";
+            }
+
+            // BOTÕES PARA PLAYERS EXTERNOS
+            document.getElementById('vlc-btn').href = "vlc://" + streamUrl;
+            document.getElementById('mx-btn').href = "intent://" + streamUrl + "#Intent;scheme=http;package=com.mxtech.videoplayer.ad;end";
+
+            document.getElementById('p-modal').classList.remove('hidden');
+            player.src({ src: streamUrl, type: type });
+            player.play().catch(e => console.log("Bloqueio de autoplay ou protocolo."));
+        }
+
+        function closeP() { player.pause(); document.getElementById('p-modal').classList.add('hidden'); }
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+    </script>
+</body>
+</html>
